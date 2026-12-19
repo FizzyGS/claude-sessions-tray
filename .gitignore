@@ -1,0 +1,5 @@
+*.exe
+*.log
+*.log.state
+projects.json
+*.tmp
