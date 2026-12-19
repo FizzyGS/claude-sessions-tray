@@ -8,7 +8,7 @@ $s = $sh.CreateShortcut($lnk)
 $s.TargetPath = Join-Path $PSScriptRoot 'Sessions.exe'
 $s.Arguments = ''
 $s.WorkingDirectory = $PSScriptRoot
-$s.IconLocation = "$env:WINDIR\System32\shell32.dll,15"
+$s.IconLocation = Join-Path $PSScriptRoot 'icon.ico'
 $s.WindowStyle = 1
 $s.Description = 'Claude Sessions: who needs you, who is done'
 $s.Save()

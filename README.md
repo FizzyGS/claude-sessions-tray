@@ -1,9 +1,47 @@
-# Claude Sessions tray
+# Claude Sessions
 
-A Windows tray card for people running many Claude Code sessions at once: who needs you, who is working, who is done.
-Unofficial, not made or endorsed by Anthropic. Windows 10/11, nothing to install: build with `Build.ps1`.
+<p align="center"><img src="docs/hero.png" width="100%" alt="The Claude Sessions card: who needs you, who is working, who is done, with two pop-ups"></p>
 
-If scripts are blocked: `powershell -ExecutionPolicy Bypass -File .\Build.ps1`
+<div align="center">
+
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6) ![iPhone app optional](https://img.shields.io/badge/iPhone-optional-FF7A3D) ![Uses no tokens](https://img.shields.io/badge/tokens-zero-FF7A3D) ![MIT license](https://img.shields.io/badge/license-MIT-2ea44f)
+
+</div>
+
+A Windows tray card for people running **many Claude Code sessions at once**. Unofficial, not made or endorsed by Anthropic.
+
+## What you get
+
+<img src="docs/guide.png" width="100%" alt="See who needs you, get a pop-up, and check from your iPhone">
+
+## The tray icon
+
+<img src="docs/tray.png" width="100%" alt="Tray icon states: quiet, working with a green dot, and a number when sessions need you">
+
+## Install
+
+Nothing to download besides this repo: it builds with the compiler that comes with Windows. Click **Code > Download ZIP**, extract it, open PowerShell in that folder and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Build.ps1
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Make-Shortcut.ps1
+```
+
+Then open **Start menu > Command Center > Claude Sessions**. Right-click the tray icon to mute alerts or start it with Windows.
+
+## Private by design
+
+- Only reads files Claude already writes, and never changes them.
+- No hooks, no tokens used.
+- No internet unless you turn on the iPhone app, and then the list is encrypted on your PC first.
+
+## More
+
+<details>
+<summary><b>How it works, pop-up rules, tests and limits</b></summary>
 
 ```text
 Tells you when Claude needs you or is done, and keeps sessions and projects organized.
@@ -13,7 +51,6 @@ Run it
   Start menu > Command Center > Claude Sessions   (opens the card)
   Left click the tray icon: show or hide the card.
   Right click the tray icon: Show, Mute alerts, Start with Windows, Quit.
-  Tray icon: orange ring with a count = something needs you; partial ring = something is working; faint = quiet.
 
 The card
   Needs you (orange, with the reason), Working, Done, Parked (collapsed; click to open).
@@ -44,7 +81,10 @@ Limits
   Only sessions on this PC, not cloud sessions.
 ```
 
-## On your iPhone (optional)
+</details>
+
+<details>
+<summary><b>Set up the iPhone app (about 20 minutes, free)</b></summary>
 
 The same card as a Home Screen app, with a push alert when a session needs you or is done, and a mute switch.
 Needs iOS 16.4 or newer. Free: it runs on your own Cloudflare account (Workers free plan).
@@ -109,3 +149,5 @@ A session shows "Open in Claude" only when its live file carries a `bridgeSessio
 cd relay ; npm install ; npm test
 ```
 Checks the push encryption against the published RFC 8291 example, the relay, the phone app in a headless browser, and (needs Mono) the PC sender end to end. The Windows build and the real push to an iPhone cannot be tested without Windows and a phone.
+
+</details>

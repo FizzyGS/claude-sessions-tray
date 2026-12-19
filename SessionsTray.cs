@@ -1,12 +1,13 @@
-// SessionsTray: the icon next to the clock, same ring and dot as the Buds and Fast Charge icons.
-//   orange ring with a count   something needs you
-//   partial ring               something is working
-//   faint ring and dot         quiet
-// Redrawn only when something changes. Icon drawing, LightTaskbar and Start with Windows follow BudsTray.cs.
+// SessionsTray: the icon next to the clock, the app logo plus what is going on.
+//   a number        that many sessions need you
+//   a green dot     something is working
+//   just the logo   quiet
+// Redrawn only when something changes. Icon drawing and Start with Windows follow BudsTray.cs.
 
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -54,52 +55,57 @@ class SessionsTray : IDisposable
             if (on) key.DeleteValue(StartName, false); else key.SetValue(StartName, startCommand);
     }
 
-    static bool LightTaskbar()
-    {
-        using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
-            return key != null && (key.GetValue("SystemUsesLightTheme") as int?) == 1;
-    }
-
     public void Update(int needs, int working, string tip)
     {
-        bool light = LightTaskbar();
-        string state = needs + "/" + (working > 0) + "/" + light;
+        string state = needs + "/" + (working > 0);
         string text = tip.Length > 63 ? tip.Substring(0, 63) : tip;   // Windows allows 63 characters
         if (icon.Text != text) icon.Text = text;
         if (state == drawn) return;
         drawn = state;
         var old = icon.Icon;
-        icon.Icon = Draw(needs, working > 0, light);
+        icon.Icon = Draw(needs, working > 0);
         if (old != null) { DestroyIcon(old.Handle); old.Dispose(); }
     }
 
-    static Icon Draw(int needs, bool working, bool light)
+    // The logo is a picture inside the program (see the build line); only the live part is drawn on top.
+    static Bitmap Logo(string name, int size)
+    {
+        var bitmap = new Bitmap(size, size);
+        using (var stream = typeof(SessionsTray).Assembly.GetManifestResourceStream(name))
+        using (var logo = new Bitmap(stream))
+        using (var g = Graphics.FromImage(bitmap))
+        using (var look = new ImageAttributes())
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            look.SetWrapMode(WrapMode.TileFlipXY);   // no pale edge from the scaling
+            g.DrawImage(logo, new Rectangle(0, 0, size, size), 0, 0, logo.Width, logo.Height, GraphicsUnit.Pixel, look);
+        }
+        return bitmap;
+    }
+
+    static Icon Draw(int needs, bool working)
     {
         int size = SystemInformation.SmallIconSize.Width;
-        Color ink = light ? Color.FromArgb(0x1F, 0x1E, 0x1C) : Color.FromArgb(0xF3, 0xF1, 0xEC);
-        if (needs > 0) ink = light ? Color.FromArgb(0xC8, 0x47, 0x0E) : Color.FromArgb(0xFF, 0x7A, 0x3D);
-        using (var bitmap = new Bitmap(size, size))
+        using (var bitmap = Logo(needs > 0 ? "tray-count.png" : "tray.png", size))
         using (var g = Graphics.FromImage(bitmap))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            float stroke = size / 7f, dot = size * 0.36f;
-            var ring = new RectangleF(stroke / 2, stroke / 2, size - stroke - 0.5f, size - stroke - 0.5f);
-            bool quiet = needs == 0 && !working;
-            using (var faint = new Pen(Color.FromArgb(light ? 90 : 150, ink), stroke)) g.DrawEllipse(faint, ring);
-            if (needs > 0) using (var full = new Pen(ink, stroke)) g.DrawEllipse(full, ring);
-            else if (working) using (var part = new Pen(ink, stroke)) g.DrawArc(part, ring, -90, 110);
             if (needs > 0)
-            {
-                string t = needs > 9 ? "9+" : needs.ToString();
-                using (var font = new Font("Segoe UI", size * (t.Length > 1 ? 0.40f : 0.56f), FontStyle.Bold, GraphicsUnit.Pixel))
-                using (var brush = new SolidBrush(ink))
+                using (var path = new GraphicsPath())
+                using (var family = new FontFamily("Segoe UI"))
                 {
-                    var box = g.MeasureString(t, font, 100, StringFormat.GenericTypographic);
-                    g.DrawString(t, font, brush, (size - box.Width) / 2 + 0.3f, (size - box.Height) / 2 + 0.5f, StringFormat.GenericTypographic);
+                    string t = needs > 9 ? "9+" : needs.ToString();
+                    path.AddString(t, family, (int)FontStyle.Bold, size * (t.Length > 1 ? 0.62f : 0.86f), PointF.Empty, StringFormat.GenericTypographic);
+                    var box = path.GetBounds();   // centred on the digits themselves, not on the line of text
+                    g.TranslateTransform((size - box.Width) / 2 - box.X, (size - box.Height) / 2 - box.Y);
+                    g.FillPath(Brushes.White, path);
                 }
+            else if (working)
+            {
+                float d = size * 0.4f, at = size - d, edge = size * 0.06f;
+                using (var gap = new SolidBrush(Color.FromArgb(0x8A, 0x2A, 0x0C))) g.FillEllipse(gap, at - edge, at - edge, d + edge, d + edge);
+                using (var dot = new SolidBrush(Color.FromArgb(0x35, 0xD0, 0x7F))) g.FillEllipse(dot, at, at, d - 0.5f, d - 0.5f);
             }
-            else using (var fill = new SolidBrush(quiet ? Color.FromArgb(light ? 90 : 150, ink) : ink)) g.FillEllipse(fill, (size - dot) / 2, (size - dot) / 2, dot, dot);
             return Icon.FromHandle(bitmap.GetHicon());
         }
     }
@@ -118,7 +124,7 @@ class SessionsTray : IDisposable
                 bool light = row == 1;
                 using (var back = new SolidBrush(light ? Color.FromArgb(0xF3, 0xF3, 0xF3) : Color.FromArgb(0x20, 0x20, 0x20))) g.FillRectangle(back, 0, row * (big + gap) + gap / 2, bmp.Width, big + gap);
                 for (int i = 0; i < states.Length; i++)
-                    using (var icon = Draw(states[i][0], states[i][1] > 0, light))
+                    using (var icon = Draw(states[i][0], states[i][1] > 0))
                     using (var one = icon.ToBitmap()) g.DrawImage(one, gap + i * (big + gap), gap + row * (big + gap), big, big);
             }
             bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png);
