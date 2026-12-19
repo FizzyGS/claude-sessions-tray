@@ -81,6 +81,7 @@ class SessionsApp : ApplicationContext
     readonly SessionStore store;
     readonly SessionsWindow window;
     readonly SessionsTray tray;
+    readonly RelaySender relay;   // null unless relay.json is beside the program
     readonly AlertStack alerts = new AlertStack();
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 1000 };
     readonly System.Windows.Forms.Timer fast = new System.Windows.Forms.Timer { Interval = 100 };
@@ -96,6 +97,8 @@ class SessionsApp : ApplicationContext
         options = o;
         store = new SessionStore(o.Data);
         window = new SessionsWindow(store.Projects);
+        var rc = RelayConfig.Load(o.Data ?? AppDomain.CurrentDomain.BaseDirectory);
+        if (rc != null) { try { relay = new RelaySender(rc, store.Projects, Log); Log("RELAY on " + rc.Url); } catch (Exception e) { Log("RELAY off " + e.Message); } }
         tray = new SessionsTray(() => store.Projects.Muted);
         alerts.BottomLimit = () => window.Visible ? window.Top - 10 : Screen.PrimaryScreen.WorkingArea.Bottom - 20;
         alerts.Opened += Launcher.Open;
@@ -149,6 +152,7 @@ class SessionsApp : ApplicationContext
             last = store.Poll();
             pollMs += sw.Elapsed.TotalMilliseconds;
             Evaluate(last);
+            if (relay != null) relay.Update(last);
             Flush();
             Refresh();
             window.Tick();
@@ -268,6 +272,7 @@ class SessionsApp : ApplicationContext
     void Quit()
     {
         timer.Stop(); fast.Stop();
+        if (relay != null) relay.Stop();
         window.Quitting = true;
         tray.Dispose();
         ExitThread();

@@ -129,13 +129,7 @@ static class Launcher
         return (int)(s / 86400) + " d";
     }
 
-    public static string Reason(SessionInfo s)
-    {
-        string w = s.WaitingFor;
-        if (string.IsNullOrEmpty(w)) return "Needs you";
-        if (w.Equals("permission prompt", StringComparison.OrdinalIgnoreCase)) return "Waiting for permission";
-        return w;   // unknown reasons are shown as written
-    }
+    public static string Reason(SessionInfo s) { return s.ReasonText(); }
 }
 
 class ListItem

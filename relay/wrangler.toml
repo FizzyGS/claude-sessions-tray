@@ -1,0 +1,18 @@
+name = "claude-sessions"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# The phone app (relay/public) is served as static files; only /api/* runs the Worker.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+# One Durable Object per paired PC holds the encrypted state. SQLite-backed objects are on Cloudflare's free plan.
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
