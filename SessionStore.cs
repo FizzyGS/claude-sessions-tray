@@ -17,11 +17,20 @@ enum Kind { Needs, Working, Done, Parked }
 
 class SessionInfo
 {
-    public string Key, HostId, Title, Cwd, Raw = "", WaitingFor, Project;
+    public string Key, HostId, Title, Cwd, Raw = "", WaitingFor, Project, Bridge;
     public int Pid;
     public DateTime Since;      // when it entered its state (local time)
     public Kind Kind;
     public bool Live;
+
+    // What "needs you" says: shared by the card, the pop-ups and the phone.
+    public string ReasonText()
+    {
+        string w = WaitingFor;
+        if (string.IsNullOrEmpty(w)) return "Needs you";
+        if (w.Equals("permission prompt", StringComparison.OrdinalIgnoreCase)) return "Waiting for permission";
+        return w;   // unknown reasons are shown as written
+    }
 }
 
 class PollResult
@@ -113,7 +122,7 @@ class Projects
 
 class SessionStore
 {
-    class LiveFile { public int Pid; public long ProcStart; public string SessionId, HostId, Name, Cwd, Status, WaitingFor; public DateTime Since; }
+    class LiveFile { public int Pid; public long ProcStart; public string SessionId, HostId, Name, Cwd, Status, WaitingFor, Bridge; public DateTime Since; }
     class Cached { public DateTime Stamp; public long Length; public LiveFile Data; }
 
     public readonly Projects Projects;
@@ -169,7 +178,7 @@ class SessionStore
         f.ProcStart = long.Parse(Str(d, "procStart") ?? "0");
         if (f.Pid <= 0) throw new FormatException("no pid");
         f.SessionId = Str(d, "sessionId"); f.HostId = Str(d, "hostSessionId"); f.Name = Str(d, "name"); f.Cwd = Str(d, "cwd");
-        f.Status = (Str(d, "status") ?? "").ToLowerInvariant(); f.WaitingFor = Str(d, "waitingFor");
+        f.Status = (Str(d, "status") ?? "").ToLowerInvariant(); f.WaitingFor = Str(d, "waitingFor"); f.Bridge = Str(d, "bridgeSessionId");
         long at = Num(d, "statusUpdatedAt"); if (at == 0) at = Num(d, "updatedAt"); if (at == 0) at = Num(d, "startedAt");
         f.Since = at > 0 ? FromMs(at) : DateTime.Now;
         return f;
@@ -247,7 +256,7 @@ class SessionStore
             if (f.HostId != null) hosts.TryGetValue(f.HostId, out big);
             if (big != null && big.Archived) continue;   // archived sessions never show
 
-            var s = new SessionInfo { Key = f.Pid + "/" + f.ProcStart, HostId = f.HostId, Pid = f.Pid, Cwd = f.Cwd ?? (big != null ? big.Cwd : null), Raw = f.Status, WaitingFor = f.WaitingFor, Since = f.Since, Live = true };
+            var s = new SessionInfo { Key = f.Pid + "/" + f.ProcStart, HostId = f.HostId, Pid = f.Pid, Cwd = f.Cwd ?? (big != null ? big.Cwd : null), Raw = f.Status, WaitingFor = f.WaitingFor, Bridge = f.Bridge, Since = f.Since, Live = true };
             s.Title = !string.IsNullOrEmpty(f.Name) ? f.Name : big != null && !string.IsNullOrEmpty(big.Title) ? big.Title : FolderName(s.Cwd);
             if (f.Status == "waiting") s.Kind = Kind.Needs;
             else if (f.Status == "idle") s.Kind = (now - f.Since).TotalHours > 12 ? Kind.Parked : Kind.Done;

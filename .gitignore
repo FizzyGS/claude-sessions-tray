@@ -3,3 +3,9 @@
 *.log.state
 projects.json
 *.tmp
+
+relay.json
+.dev.vars
+node_modules/
+*.pem
+.wrangler/
